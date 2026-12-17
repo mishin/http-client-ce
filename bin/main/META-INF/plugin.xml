@@ -1,0 +1,298 @@
+<idea-plugin>
+    <id>com.example.httpclient.ce</id>
+    <name>HTTP Client CE</name>
+    <vendor email="support@example.com" url="https://github.com/example/http-client-ce">HTTP Client CE</vendor>
+
+    <description><![CDATA[
+        Full-featured HTTP, GraphQL, gRPC, and WebSocket client for IntelliJ IDEA Community Edition (.http / .rest files).
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends optional="true" config-file="spring-uast.xml">com.intellij.modules.java</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType
+                name="HTTP Request"
+                implementationClass="com.example.httpclient.HttpFileType"
+                fieldName="INSTANCE"
+                language="HTTPRequestCE"
+                extensions="http;rest"/>
+        <lang.parserDefinition
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpParserDefinition"/>
+        <lang.syntaxHighlighterFactory
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpSyntaxHighlighterFactory"/>
+
+        <applicationService
+                serviceImplementation="com.example.httpclient.HttpClientSettingsState"/>
+        <applicationConfigurable
+                parentId="tools"
+                instance="com.example.httpclient.HttpClientConfigurable"
+                id="com.example.httpclient.HttpClientConfigurable"
+                displayName="HTTP Client CE"/>
+
+        <notificationGroup
+                id="HTTP Client CE Notifications"
+                displayType="BALLOON"/>
+        <toolWindow
+                id="HTTP Response"
+                anchor="bottom"
+                icon="AllIcons.Nodes.PpWeb"
+                factoryClass="com.example.httpclient.HttpResponseToolWindowFactory"/>
+
+        <codeInsight.lineMarkerProvider
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpRunLineMarkerProvider"/>
+        <codeInsight.inlayProvider
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpRequestCodeVisionProvider"/>
+        <codeInsight.inlayProvider
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpPreviewCodeVisionProvider"/>
+        <codeInsight.inlayProvider
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpVariableInlayHintsProvider"/>
+
+        <annotator
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpAnnotator"/>
+        <gotoDeclarationHandler
+                implementation="com.example.httpclient.HttpGotoDeclarationHandler"/>
+
+        <completion.contributor
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpVariableCompletionContributor"/>
+        <completion.contributor
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpFilePathCompletionContributor"/>
+        <completion.contributor
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpHeaderCompletionContributor"/>
+        <completion.contributor
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpGraphQlCompletionContributor"/>
+        <completion.contributor
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpGrpcCompletionContributor"/>
+        <completion.contributor
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpPostScriptCompletionContributor"/>
+
+        <typedHandler
+                implementation="com.example.httpclient.HttpBraceTypedHandler"/>
+        <editorNotificationProvider
+                implementation="com.example.httpclient.HttpEnvEditorNotificationProvider"/>
+
+        <multiHostInjector
+                implementation="com.example.httpclient.HttpJsonLanguageInjector"/>
+        <multiHostInjector
+                implementation="com.example.httpclient.HttpScriptLanguageInjector"/>
+
+        <lang.formatter
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpFormattingModelBuilder"/>
+        <postFormatProcessor
+                implementation="com.example.httpclient.HttpPostFormatProcessor"/>
+        <lang.psiStructureViewFactory
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpStructureViewFactory"/>
+        <lang.foldingBuilder
+                language="HTTPRequestCE"
+                implementationClass="com.example.httpclient.HttpFoldingBuilder"/>
+    </extensions>
+
+    <actions>
+        <action
+                id="com.example.httpclient.RunHttpRequestAtCaretAction"
+                class="com.example.httpclient.RunHttpRequestAtCaretAction"
+                text="Run HTTP Request"
+                icon="AllIcons.RunConfigurations.TestState.Run">
+            <keyboard-shortcut keymap="$default" first-keystroke="control ENTER"/>
+            <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta ENTER" replace-all="true"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="first"/>
+        </action>
+        <action
+                id="com.example.httpclient.RunAllHttpRequestsAction"
+                class="com.example.httpclient.RunAllHttpRequestsAction"
+                text="Run All Requests in File"
+                icon="AllIcons.RunConfigurations.TestState.Run_run">
+            <add-to-group group-id="EditorPopupMenu" anchor="after" relative-to-action="com.example.httpclient.RunHttpRequestAtCaretAction"/>
+        </action>
+        <action
+                id="com.example.httpclient.PreviewRenderedRequestAction"
+                class="com.example.httpclient.PreviewRenderedRequestAction"
+                text="Preview Rendered Request"
+                icon="AllIcons.Actions.Preview">
+            <add-to-group group-id="EditorPopupMenu" anchor="after" relative-to-action="com.example.httpclient.RunAllHttpRequestsAction"/>
+        </action>
+        <action
+                id="com.example.httpclient.CopyAsCurlAction"
+                class="com.example.httpclient.CopyAsCurlAction"
+                text="Copy as cURL"
+                icon="AllIcons.Actions.Copy">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.PasteCurlAsHttpRequestAction"
+                class="com.example.httpclient.PasteCurlAsHttpRequestAction"
+                text="Paste cURL as HTTP Request"
+                icon="AllIcons.Actions.MenuPaste">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.LoadGraphQlSchemaAction"
+                class="com.example.httpclient.LoadGraphQlSchemaAction"
+                text="Load GraphQL Schema (Introspection)"
+                icon="AllIcons.Actions.Refresh">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.LoadGrpcReflectionSchemaAction"
+                class="com.example.httpclient.LoadGrpcReflectionSchemaAction"
+                text="Load gRPC Schema (Server Reflection)"
+                icon="AllIcons.Actions.Refresh">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.CreateEnvironmentFileAction"
+                class="com.example.httpclient.CreateEnvironmentFileAction"
+                text="Create Environment File (http-client.env.json)"
+                icon="AllIcons.FileTypes.Json">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ImportPostmanCollectionAction"
+                class="com.example.httpclient.ImportPostmanCollectionAction"
+                text="Import Postman Collection v2.1 to .http"
+                icon="AllIcons.ToolbarDecorator.Import">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ImportPostmanEnvironmentAction"
+                class="com.example.httpclient.ImportPostmanEnvironmentAction"
+                text="Import Postman Environment to http-client.env.json"
+                icon="AllIcons.ToolbarDecorator.Import">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ImportPostmanGlobalsAction"
+                class="com.example.httpclient.ImportPostmanGlobalsAction"
+                text="Import Postman Globals"
+                icon="AllIcons.ToolbarDecorator.Import">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ImportHarToHttpAction"
+                class="com.example.httpclient.ImportHarToHttpAction"
+                text="Import HAR Archive (*.har) to .http"
+                icon="AllIcons.ToolbarDecorator.Import">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportHttpToPostmanAction"
+                class="com.example.httpclient.ExportHttpToPostmanAction"
+                text="Export to Postman Collection (v2.1)"
+                icon="AllIcons.ToolbarDecorator.Export">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportPostmanEnvironmentAction"
+                class="com.example.httpclient.ExportPostmanEnvironmentAction"
+                text="Export to Postman Environment"
+                icon="AllIcons.ToolbarDecorator.Export">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportHttpToInsomniaAction"
+                class="com.example.httpclient.ExportHttpToInsomniaAction"
+                text="Export .http to Insomnia v4 JSON"
+                icon="AllIcons.ToolbarDecorator.Export">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportHttpToOpenApiAction"
+                class="com.example.httpclient.ExportHttpToOpenApiAction"
+                text="Generate OpenAPI 3.0 Specification"
+                icon="AllIcons.Nodes.PpWeb">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportHttpToSwaggerUiAction"
+                class="com.example.httpclient.ExportHttpToSwaggerUiAction"
+                text="Export .http to Swagger UI Portal"
+                icon="AllIcons.Nodes.PpWeb">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportHttpToRedocAction"
+                class="com.example.httpclient.ExportHttpToRedocAction"
+                text="Export .http to Redoc HTML Portal"
+                icon="AllIcons.FileTypes.Html">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportHttpToMarkdownAction"
+                class="com.example.httpclient.ExportHttpToMarkdownAction"
+                text="Export .http to Markdown Documentation"
+                icon="AllIcons.FileTypes.Text">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportHttpToPlaywrightAction"
+                class="com.example.httpclient.ExportHttpToPlaywrightAction"
+                text="Generate Playwright API Tests (*.spec.ts)"
+                icon="AllIcons.RunConfigurations.TestState.Run">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportHttpToRestAssuredAction"
+                class="com.example.httpclient.ExportHttpToRestAssuredAction"
+                text="Generate JUnit 5 + REST Assured Tests..."
+                icon="AllIcons.RunConfigurations.TestState.Run">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.ExportHttpToK6Action"
+                class="com.example.httpclient.ExportHttpToK6Action"
+                text="Generate Grafana k6 Load Test"
+                icon="AllIcons.RunConfigurations.TestState.Run">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.GenerateTestsFromHttpAction"
+                class="com.example.httpclient.GenerateTestsFromHttpAction"
+                text="Generate Integration Tests (MockMvc / REST Assured)..."
+                icon="AllIcons.Nodes.TestSourceFolder">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.GenerateHttpFromOpenApiAction"
+                class="com.example.httpclient.GenerateHttpFromOpenApiAction"
+                text="Generate .http Requests from OpenAPI/Swagger"
+                icon="AllIcons.Nodes.PpWeb">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+        <action
+                id="com.example.httpclient.GenerateHttpFromProtoAction"
+                class="com.example.httpclient.GenerateHttpFromProtoAction"
+                text="Generate .http gRPC Requests from Protobuf"
+                icon="AllIcons.Nodes.PpWeb">
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

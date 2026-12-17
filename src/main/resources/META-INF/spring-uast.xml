@@ -1,0 +1,29 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <codeInsight.lineMarkerProvider
+                language="UAST"
+                implementationClass="com.example.httpclient.SpringEndpointLineMarkerProvider"/>
+    </extensions>
+
+    <actions>
+        <action
+                id="com.example.httpclient.GenerateHttpFromSpringControllerAction"
+                class="com.example.httpclient.GenerateHttpFromSpringControllerAction"
+                text="Generate .http Request from Spring Endpoint"
+                description="Generate an .http request snippet from the Spring @RequestMapping method at caret"
+                icon="AllIcons.Nodes.PpWeb">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <add-to-group group-id="GenerateGroup" anchor="last"/>
+        </action>
+
+        <action
+                id="com.example.httpclient.GenerateHttpFromAllControllerEndpointsAction"
+                class="com.example.httpclient.GenerateHttpFromAllControllerEndpointsAction"
+                text="Generate .http Requests for All Endpoints in Controller"
+                description="Generate .http requests for all mapping methods in the Spring controller"
+                icon="AllIcons.Actions.RunAll">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <add-to-group group-id="GenerateGroup" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>
