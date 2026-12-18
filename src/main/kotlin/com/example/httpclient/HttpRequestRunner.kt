@@ -17,7 +17,7 @@ object HttpRequestRunner {
         .connectTimeout(Duration.ofSeconds(15))
         .build()
 
-    fun execute(project: Project, request: ParsedHttpRequest) {
+    fun execute(project: Project, request: ParsedHttpRequest, baseDirPath: String? = null) {
         object : Task.Backgroundable(project, "Executing ${request.method} ${request.url}", true) {
             override fun run(indicator: ProgressIndicator) {
                 val startTime = System.currentTimeMillis()
@@ -183,4 +183,20 @@ object HttpRequestRunner {
         }
     }
 
+
+    fun executeAsync(
+        project: Project,
+        request: ParsedHttpRequest,
+        virtualFile: com.intellij.openapi.vfs.VirtualFile? = null
+    ) {
+        execute(project, request, virtualFile?.parent?.path)
+    }
+
+    fun applyEnvironmentSecurityAuth(
+        project: Project,
+        contextFile: com.intellij.openapi.vfs.VirtualFile?,
+        request: ParsedHttpRequest
+    ): ParsedHttpRequest {
+        return HttpEnvironmentService.applyEnvironmentSecurityAuth(project, contextFile, request)
+    }
 }

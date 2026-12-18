@@ -7,6 +7,25 @@ import com.intellij.openapi.project.guessProjectDir
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 
+sealed class EnvAuthConfig {
+    abstract val id: String
+
+    data class Bearer(
+        override val id: String,
+        val token: String
+    ) : EnvAuthConfig()
+
+    data class Basic(
+        override val id: String,
+        val username: String,
+        val password: String
+    ) : EnvAuthConfig() {
+        fun toBase64Credentials(): String =
+            java.util.Base64.getEncoder()
+                .encodeToString("$username:$password".toByteArray(java.nio.charset.StandardCharsets.UTF_8))
+    }
+}
+
 object HttpEnvironmentService {
 
     const val PUBLIC_ENV_FILE = "http-client.env.json"
@@ -297,37 +316,84 @@ object HttpEnvironmentService {
         return result
     }
 
-        data class EnvAuthConfig(
-        val id: String,
-        val type: String, // "Bearer" | "Basic"
-        val token: String = "",
-        val username: String = "",
-        val password: String = ""
-    )
-
     fun loadSecurityAuthConfigs(project: Project, contextFile: VirtualFile?): Map<String, EnvAuthConfig> {
         val selectedEnv = getSelectedEnvironment(project)
         if (selectedEnv.isBlank() || selectedEnv == NO_ENV) return emptyMap()
 
-        val result = linkedMapOf<String, EnvAuthConfig>()
         val (pubFile, privFile) = findEnvFilesPair(project, contextFile)
-        for (file in listOfNotNull(pubFile, privFile)) {
-            val raw = runCatching { VfsUtil.loadText(file) }.getOrNull() ?: continue
+        val pubText = pubFile?.let { runCatching { VfsUtil.loadText(it) }.getOrNull() }
+        val privText = privFile?.let { runCatching { VfsUtil.loadText(it) }.getOrNull() }
+        return parseSecurityAuthFromJsonStrings(pubText, privText, selectedEnv)
+    }
+
+    internal fun parseSecurityAuthFromJsonStrings(
+        publicEnvJson: String?,
+        privateEnvJson: String?,
+        envName: String
+    ): Map<String, EnvAuthConfig> {
+        data class RawEntry(var type: String = "", var token: String = "", var user: String = "", var pass: String = "")
+        val rawMap = linkedMapOf<String, RawEntry>()
+
+        for (raw in listOfNotNull(publicEnvJson, privateEnvJson)) {
             val root = runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull() ?: continue
-            val envObj = root.getAsJsonObject(selectedEnv) ?: continue
+            val envObj = root.getAsJsonObject(envName) ?: continue
             val secObj = envObj.getAsJsonObject("Security")?.getAsJsonObject("Auth") ?: continue
 
             for ((authId, authEl) in secObj.entrySet()) {
                 if (!authEl.isJsonObject) continue
                 val cfg = authEl.asJsonObject
-                val type = cfg.get("Type")?.asString ?: "Bearer"
-                val token = cfg.get("Token")?.asString.orEmpty()
-                val user = cfg.get("Username")?.asString.orEmpty()
-                val pass = cfg.get("Password")?.asString.orEmpty()
-                result[authId] = EnvAuthConfig(authId, type, token, user, pass)
+                val entry = rawMap.getOrPut(authId) { RawEntry() }
+                cfg.get("Type")?.takeIf { it.isJsonPrimitive }?.asString?.let { entry.type = it }
+                cfg.get("type")?.takeIf { it.isJsonPrimitive }?.asString?.let { entry.type = it }
+                cfg.get("Token")?.takeIf { it.isJsonPrimitive }?.asString?.let { entry.token = it }
+                cfg.get("token")?.takeIf { it.isJsonPrimitive }?.asString?.let { entry.token = it }
+                cfg.get("Username")?.takeIf { it.isJsonPrimitive }?.asString?.let { entry.user = it }
+                cfg.get("username")?.takeIf { it.isJsonPrimitive }?.asString?.let { entry.user = it }
+                cfg.get("Password")?.takeIf { it.isJsonPrimitive }?.asString?.let { entry.pass = it }
+                cfg.get("password")?.takeIf { it.isJsonPrimitive }?.asString?.let { entry.pass = it }
+            }
+        }
+
+        val result = linkedMapOf<String, EnvAuthConfig>()
+        for ((id, raw) in rawMap) {
+            when (raw.type.lowercase()) {
+                "basic" -> if (raw.user.isNotEmpty() || raw.pass.isNotEmpty()) {
+                    result[id] = EnvAuthConfig.Basic(id, raw.user, raw.pass)
+                }
+                else -> if (raw.token.isNotEmpty()) {
+                    result[id] = EnvAuthConfig.Bearer(id, raw.token)
+                }
             }
         }
         return result
+    }
+
+    internal fun resolveAuthorizationHeader(
+        existingHeaders: Map<String, String>,
+        authConfigs: Map<String, EnvAuthConfig>
+    ): String? {
+        if (authConfigs.isEmpty()) return null
+        val authEntry = existingHeaders.entries.firstOrNull { it.key.equals("Authorization", ignoreCase = true) }
+        if (authEntry != null) {
+            val v = authEntry.value
+            val bearerMatch = Regex("""\{\{\s*\${'$'}auth\.token\(\s*["']([^"']+)["']\s*\)\s*}}""").find(v)
+            if (bearerMatch != null) {
+                val cfg = authConfigs[bearerMatch.groupValues[1]] as? EnvAuthConfig.Bearer ?: return null
+                return v.replace(bearerMatch.value, cfg.token)
+            }
+            val basicMatch = Regex("""\{\{\s*\${'$'}auth\.basic\(\s*["']([^"']+)["']\s*\)\s*}}""").find(v)
+            if (basicMatch != null) {
+                val cfg = authConfigs[basicMatch.groupValues[1]] as? EnvAuthConfig.Basic ?: return null
+                return v.replace(basicMatch.value, cfg.toBase64Credentials())
+            }
+            return null
+        }
+
+        val chosen = authConfigs["default"] ?: authConfigs.values.singleOrNull() ?: return null
+        return when (chosen) {
+            is EnvAuthConfig.Bearer -> "Bearer ${chosen.token}"
+            is EnvAuthConfig.Basic -> "Basic ${chosen.toBase64Credentials()}"
+        }
     }
 
     fun applyEnvironmentSecurityAuth(
@@ -336,32 +402,12 @@ object HttpEnvironmentService {
         request: ParsedHttpRequest
     ): ParsedHttpRequest {
         val configs = loadSecurityAuthConfigs(project, contextFile)
-        if (configs.isEmpty()) return request
-
+        val resolvedAuth = resolveAuthorizationHeader(request.headers, configs) ?: return request
         val updatedHeaders = LinkedHashMap(request.headers)
-        for ((k, v) in updatedHeaders) {
-            val bearerMatch = Regex("""\{\{\s*\${'$'}auth\.token\(\s*["']([^"']+)["']\s*\)\s*}}""").find(v)
-            if (bearerMatch != null) {
-                val cfg = configs[bearerMatch.groupValues[1]]
-                if (cfg != null && cfg.token.isNotEmpty()) {
-                    updatedHeaders[k] = v.replace(bearerMatch.value, cfg.token)
-                }
-            }
-            val basicMatch = Regex("""\{\{\s*\${'$'}auth\.basic\(\s*["']([^"']+)["']\s*\)\s*}}""").find(v)
-            if (basicMatch != null) {
-                val cfg = configs[basicMatch.groupValues[1]]
-                if (cfg != null) {
-                    val encoded = java.util.Base64.getEncoder()
-                        .encodeToString("${cfg.username}:${cfg.password}".toByteArray())
-                    updatedHeaders[k] = v.replace(basicMatch.value, encoded)
-                }
-            }
-        }
+        val existingKey = updatedHeaders.keys.firstOrNull { it.equals("Authorization", ignoreCase = true) } ?: "Authorization"
+        updatedHeaders[existingKey] = resolvedAuth
         return request.copy(headers = updatedHeaders)
     }
-
 }
-
-
 
 

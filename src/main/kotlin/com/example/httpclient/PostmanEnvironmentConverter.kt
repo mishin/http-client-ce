@@ -14,6 +14,14 @@ data class PostmanEnvironmentImportResult(
     val skippedDisabledCount: Int
 )
 
+data class PostmanEnvMergeOutput(
+    val envName: String,
+    val publicEnvJson: String,
+    val privateEnvJson: String?,
+    val publicVarsCount: Int,
+    val privateVarsCount: Int
+)
+
 object PostmanEnvironmentConverter {
 
     private val prettyGson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
@@ -201,5 +209,32 @@ object PostmanEnvironmentConverter {
     private fun parseRootObjectOrEmpty(rawJson: String?): JsonObject {
         if (rawJson.isNullOrBlank()) return JsonObject()
         return runCatching { JsonParser.parseString(rawJson).asJsonObject }.getOrElse { JsonObject() }
+    }
+
+    fun convertAndMerge(
+        rawPostmanEnvJson: String,
+        existingPublicEnvJson: String? = null,
+        existingPrivateEnvJson: String? = null,
+        fallbackEnvName: String? = null
+    ): PostmanEnvMergeOutput {
+        val parsed = parsePostmanEnvironment(rawPostmanEnvJson)
+        val effectiveName = if (parsed.environmentName == "imported-env" && !fallbackEnvName.isNullOrBlank()) {
+            fallbackEnvName.trim()
+        } else {
+            parsed.environmentName
+        }
+        val (pubJson, privJson) = mergeIntoHttpClientEnvFiles(
+            importResult = parsed,
+            existingPublicEnvJson = existingPublicEnvJson,
+            existingPrivateEnvJson = existingPrivateEnvJson,
+            targetEnvNameOverride = effectiveName
+        )
+        return PostmanEnvMergeOutput(
+            envName = effectiveName,
+            publicEnvJson = pubJson,
+            privateEnvJson = privJson,
+            publicVarsCount = parsed.publicVariables.size,
+            privateVarsCount = parsed.privateSecretVariables.size
+        )
     }
 }

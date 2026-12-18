@@ -242,7 +242,7 @@ object HttpEnvironmentService {"""
 }
 """
     if "parseSecurityAuthFromJsonStrings" not in updated:
-        updated, count = pattern.subn(replacement, updated, count=1)
+        updated, count = pattern.subn(lambda _: replacement, updated, count=1)
         if count == 0:
             print("[WARN] Не удалось автоматически заменить блок EnvAuthConfig в HttpEnvironmentService.kt")
     write_file(p, updated, src)

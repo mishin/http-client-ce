@@ -4,6 +4,14 @@ import org.jetbrains.uast.UAnnotation
 import org.jetbrains.uast.UClass
 import org.jetbrains.uast.UMethod
 
+data class SpringEndpointSpec(
+    val httpMethod: String,
+    val fullPathWithQuery: String,
+    val summary: String,
+    val headers: Map<String, String> = emptyMap(),
+    val sampleJsonBody: String? = null
+)
+
 object SpringControllerEndpointExtractor {
 
     private val CONTROLLER_ANNOTATIONS = setOf(
@@ -97,7 +105,39 @@ object SpringControllerEndpointExtractor {
 
     // Существующий метод разбора отдельного метода контроллера
     fun extractEndpointFromMethod(uMethod: UMethod): SpringEndpointSpec? {
-        // ... используется существующая реализация извлечения пути, параметров и @RequestBody ...
-        TODO("Используйте существующую реализацию extractEndpointFromMethod(uMethod)")
+        val snippet = SpringEndpointHttpGenerator.generateHttpSnippet(uMethod) ?: return null
+        val lines = snippet.trimEnd().lines()
+        val requestLine = lines.firstOrNull { HttpParser.isRequestStartLine(it.trim()) } ?: return null
+        val parts = requestLine.trim().split(Regex("\s+"), limit = 2)
+        val method = parts[0]
+        val fullPath = parts.getOrElse(1) { "/" }.removePrefix("{{host}}")
+
+        val headers = linkedMapOf<String, String>()
+        var bodyStartIdx = -1
+        for (i in 1 until lines.size) {
+            val line = lines[i]
+            if (HttpParser.isRequestStartLine(line.trim())) continue
+            if (line.isBlank()) {
+                bodyStartIdx = i + 1
+                break
+            }
+            val colon = line.indexOf(':')
+            if (colon > 0 && !line.trimStart().startsWith("#")) {
+                headers[line.substring(0, colon).trim()] = line.substring(colon + 1).trim()
+            }
+        }
+        val body = if (bodyStartIdx in 1 until lines.size) {
+            lines.subList(bodyStartIdx, lines.size).joinToString("
+").trim().ifEmpty { null }
+        } else null
+
+        val className = (uMethod.uastParent as? UClass)?.name ?: "Controller"
+        return SpringEndpointSpec(
+            httpMethod = method,
+            fullPathWithQuery = fullPath,
+            summary = "$className.${uMethod.name}",
+            headers = headers,
+            sampleJsonBody = body
+        )
     }
 }

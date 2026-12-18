@@ -40,10 +40,20 @@ object SpringEndpointHttpGenerator {
 
     fun findMappingMethod(element: PsiElement?): UMethod? {
         if (element == null) return null
-        val uMethod = element.toUElementOfType<UMethod>()
-            ?: element.getParentOfType<UMethod>()
-            ?: return null
+        val uElement = org.jetbrains.uast.toUElement(element) ?: return null
+        val uMethod = (uElement as? UMethod) ?: uElement.getParentOfType<UMethod>(strict = false) ?: return null
         return if (hasMappingAnnotation(uMethod)) uMethod else null
+    }
+
+    fun findControllerClass(element: PsiElement?): UClass? {
+        if (element == null) return null
+        val uElement = org.jetbrains.uast.toUElement(element) ?: return null
+        val uClass = (uElement as? UClass) ?: uElement.getParentOfType<UClass>(strict = false) ?: return null
+        return if (SpringControllerEndpointExtractor.isSpringControllerClass(uClass)) uClass else null
+    }
+
+    fun getMappingMethods(uClass: UClass): List<UMethod> {
+        return uClass.methods.filter { !it.isConstructor && hasMappingAnnotation(it) }
     }
 
     fun hasMappingAnnotation(method: UMethod): Boolean {

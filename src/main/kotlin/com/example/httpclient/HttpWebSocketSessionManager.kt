@@ -32,6 +32,26 @@ class ActiveWebSocketSession(
     var sentFramesCount: Int = 0
         private set
 
+
+    val isConnected: Boolean
+        get() = isOpen
+
+    fun sendTextFrame(text: String) {
+        sendInteractiveFrame(text)
+    }
+
+    fun sendPing() {
+        if (!isOpen) return
+        runCatching {
+            webSocket.sendPing(java.nio.ByteBuffer.wrap("ping".toByteArray())).get(5, TimeUnit.SECONDS)
+            appendLine("[${HttpWebSocketSessionManager.nowTimestamp()}] >>> [PING]")
+        }
+    }
+
+    fun closeSession() {
+        closeByClient()
+    }
+
     fun incrementSentCount() {
         sentFramesCount++
     }
@@ -114,6 +134,12 @@ object HttpWebSocketSessionManager {
         return holder
     }
 
+
+    private val sessionsById = java.util.concurrent.ConcurrentHashMap<String, ActiveWebSocketSession>()
+
+    fun getSession(sessionId: String?): ActiveWebSocketSession? =
+        if (sessionId == null) null else sessionsById[sessionId]
+
     fun getActiveSession(project: Project): ActiveWebSocketSession? =
         getHolder(project).activeSession
 
@@ -121,6 +147,7 @@ object HttpWebSocketSessionManager {
         val holder = getHolder(project)
         // Если предыдущая интерактивная сессия ещё открыта — закрываем её перед запуском новой
         holder.activeSession?.takeIf { it.isOpen && it.id != session.id }?.closeByClient("Replaced by new WebSocket session")
+        sessionsById[session.id] = session
         holder.activeSession = session
         notifyListeners(project, session)
     }

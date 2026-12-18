@@ -12,6 +12,7 @@ data class ExtractedAssertion(
     val expectedStatus: Int? = null,
     val jsonPathEquals: List<Pair<String, Any>> = emptyList(),
     val jsonPathExists: List<String> = emptyList(),
+    val headerEquals: Map<String, String> = emptyMap(),
     val headerExists: List<String> = emptyList()
 )
 

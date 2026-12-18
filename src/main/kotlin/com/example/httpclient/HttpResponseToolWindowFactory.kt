@@ -93,7 +93,7 @@ class HttpResponseToolWindowFactory : ToolWindowFactory, DumbAware {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         val state = getOrCreateState(project)
 
-        val filteringModel = FilteringListModel(state.listModel)
+        val filteringModel = FilteringListModel.create(state.listModel)
         val searchField = SearchTextField(true).apply {
             textEditor.emptyText.text = "Filter by method, URL, status (e.g. POST 200)..."
         }
@@ -624,13 +624,13 @@ class HttpResponseToolWindowFactory : ToolWindowFactory, DumbAware {
         AnAction("Clear Session Cookies", "Clear stored HTTP session cookies", AllIcons.Actions.Uninstall), DumbAware {
         override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
         override fun update(e: AnActionEvent) {
-            val count = HttpCookieSessionService.getCookieCount(project)
+            val count = HttpCookieJarService.getAllActiveCookies(project).size
             e.presentation.isEnabled = count > 0
             e.presentation.text = if (count > 0) "Clear Cookies ($count)" else "Clear Cookies"
         }
 
         override fun actionPerformed(e: AnActionEvent) {
-            HttpCookieSessionService.clear(project)
+            HttpCookieJarService.clearAll(project)
         }
     }
 

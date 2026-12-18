@@ -100,3 +100,41 @@ class GenerateHttpFromSpringControllerAction : AnAction(
     }
 }
 
+object SpringHttpAppendHelper {
+
+    fun generateForMethod(project: Project, method: UMethod) {
+        val snippet = SpringEndpointHttpGenerator.generateHttpSnippet(method) ?: return
+        appendSnippetToHttpFile(project, snippet, "Generated request for ${method.name}")
+    }
+
+    fun generateForController(project: Project, uClass: UClass) {
+        val endpoints = SpringControllerEndpointExtractor.extractAllEndpointsFromClass(uClass)
+        if (endpoints.isEmpty()) return
+        val name = uClass.name ?: "Controller"
+        val content = SpringControllerEndpointExtractor.renderControllerHttpFile(name, endpoints)
+        appendSnippetToHttpFile(project, content, "Generated ${endpoints.size} request(s) for $name")
+    }
+
+    private fun appendSnippetToHttpFile(project: Project, snippet: String, notificationText: String) {
+        val existingHttp = FilenameIndex.getAllFilesByExt(project, "http", GlobalSearchScope.projectScope(project))
+            .firstOrNull()
+        val projectDir = project.guessProjectDir()
+
+        WriteCommandAction.runWriteCommandAction(project) {
+            val targetFile = existingHttp ?: projectDir?.let { dir ->
+                dir.findChild("generated-requests.http") ?: dir.createChildData(this, "generated-requests.http")
+            } ?: return@runWriteCommandAction
+
+            val current = VfsUtil.loadText(targetFile)
+            val separator = if (current.isBlank()) "" else if (current.endsWith("\n\n")) "" else "\n\n"
+            VfsUtil.saveText(targetFile, current + separator + snippet.trimEnd() + "\n")
+            FileEditorManager.getInstance(project).openFile(targetFile, true)
+        }
+
+        CopyPasteManager.getInstance().setContents(StringSelection(snippet))
+        NotificationGroupManager.getInstance()
+            .getNotificationGroup("HTTP Client CE Notifications")
+            .createNotification("$notificationText (copied to clipboard)", NotificationType.INFORMATION)
+            .notify(project)
+    }
+}
